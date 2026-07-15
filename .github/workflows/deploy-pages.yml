@@ -62,6 +62,16 @@ jobs:
         env:
           NODE_ENV: production
 
+      # pages deploy no longer auto-creates projects — create if missing
+      - name: Ensure Pages project exists
+        uses: cloudflare/wrangler-action@v3
+        continue-on-error: true
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages project create ${{ env.CF_PAGES_PROJECT }} --production-branch=${{ github.ref_name == 'master' && 'master' || 'main' }}
+          packageManager: npm
+
       - name: Deploy to Cloudflare Pages
         id: deploy
         uses: cloudflare/wrangler-action@v3

@@ -52,9 +52,10 @@ npm run build
    | Variable（可选） | `CF_PAGES_PROJECT` | Pages 项目名，默认 `guaji2` |
    | Variable（可选） | `RUN_D1_MIGRATE` | 设为 `true` 则每次部署跑 D1 migration |
 
-4. 首次若 Pages 项目不存在，Action 会自动创建；也可先本地：
+4. 首次部署会自动 `pages project create`（项目已存在则跳过）。也可本地先建：
 
    ```bash
+   npx wrangler pages project create guaji2 --production-branch=main
    npm run deploy
    ```
 

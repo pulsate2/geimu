@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "db:local": "wrangler d1 execute guaji2-db --local --file=migrations/0001_init.sql --config=wrangler.toml",
     "db:remote": "wrangler d1 execute guaji2-db --remote --file=migrations/0001_init.sql --config=wrangler.toml",
+    "pages:create": "wrangler pages project create guaji2 --production-branch=main",
     "deploy": "npm run build && wrangler pages deploy .svelte-kit/cloudflare --project-name=guaji2 --commit-dirty=true"
   },
   "devDependencies": {
