@@ -1,0 +1,9 @@
+name = "guaji2"
+compatibility_date = "2025-01-01"
+pages_build_output_dir = ".svelte-kit/cloudflare"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "guaji2-db"
+database_id = "b06ee22f-0f7c-4e19-b57d-8868748bf5fe"
+migrations_dir = "migrations"

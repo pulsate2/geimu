@@ -1,0 +1,94 @@
+# Deploy SvelteKit → Cloudflare Pages (+ optional D1 migrate)
+#
+# Required GitHub Secrets:
+#   CLOUDFLARE_API_TOKEN   — API Token with Account.Cloudflare Pages:Edit + Account.D1:Edit
+#   CLOUDFLARE_ACCOUNT_ID  — Cloudflare Account ID
+#
+# Optional Repository Variables:
+#   CF_PAGES_PROJECT      — Pages project name (default: guaji2)
+#   RUN_D1_MIGRATE        — "true" to run remote D1 migration on every deploy
+
+name: Deploy Cloudflare Pages
+
+on:
+  workflow_dispatch:
+    inputs:
+      migrate_d1:
+        description: 'Also run remote D1 migration (migrations/*.sql)'
+        type: boolean
+        default: false
+      skip_tests:
+        description: 'Skip unit tests'
+        type: boolean
+        default: false
+
+concurrency:
+  group: pages-deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Build & Deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      deployments: write
+    env:
+      CF_PAGES_PROJECT: ${{ vars.CF_PAGES_PROJECT != '' && vars.CF_PAGES_PROJECT || 'guaji2' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run check
+
+      - name: Test
+        if: ${{ inputs.skip_tests != true }}
+        run: npm test
+
+      - name: Build
+        run: npm run build
+        env:
+          NODE_ENV: production
+
+      - name: Deploy to Cloudflare Pages
+        id: deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # Output dir matches wrangler.toml pages_build_output_dir
+          command: pages deploy .svelte-kit/cloudflare --project-name=${{ env.CF_PAGES_PROJECT }} --commit-dirty=true
+          packageManager: npm
+
+      - name: Remote D1 migration
+        if: ${{ inputs.migrate_d1 || vars.RUN_D1_MIGRATE == 'true' }}
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: d1 execute guaji2-db --remote --file=migrations/0001_init.sql --config=wrangler.toml
+          packageManager: npm
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## Cloudflare Pages deploy"
+            echo ""
+            echo "- **Ref:** \`${{ github.ref_name }}\` (\`${{ github.sha }}\`)"
+            echo "- **Project:** \`${{ env.CF_PAGES_PROJECT }}\`"
+            echo "- **Deployment URL:** ${{ steps.deploy.outputs.deployment-url || 'n/a' }}"
+            echo "- **Pages alias:** ${{ steps.deploy.outputs.pages-deployment-alias-url || 'n/a' }}"
+          } >> "$GITHUB_STEP_SUMMARY"
